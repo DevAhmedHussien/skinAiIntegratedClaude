@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Skin AI Advisor</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#050510;color:#fff;font-family:'Segoe UI',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px;background-image:radial-gradient(ellipse at top,#0a0a2e 0%,#050510 60%)}
+.wrap{width:100%;max-width:440px}
+
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;border:1px solid rgba(59,130,246,.25);background:rgba(59,130,246,.06);margin-bottom:14px}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:#60a5fa;animation:blink 1.4s infinite}
+.badge-txt{font-size:.6rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#60a5fa}
+.header{text-align:center;margin-bottom:24px}
+.logo{font-size:2rem;font-weight:900;letter-spacing:-1px}
+.logo span{color:#3b82f6}
+.logo-sub{font-size:.75rem;color:rgba(255,255,255,.25);margin-top:4px;letter-spacing:1px}
+
+/* API Key */
+.key-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:14px;margin-bottom:16px}
+.key-label{font-size:.6rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.25);margin-bottom:8px}
+.key-row{display:flex;gap:8px}
+.key-input{flex:1;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 14px;color:#e2e8f0;font-size:.78rem;outline:none;font-family:monospace;transition:.2s}
+.key-input:focus{border-color:rgba(59,130,246,.4)}
+.key-toggle{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:0 12px;color:rgba(255,255,255,.3);cursor:pointer;font-size:.85rem}
+.key-hint{font-size:.6rem;color:rgba(255,255,255,.2);margin-top:6px}
+.key-hint a{color:#3b82f6;text-decoration:none}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);color:rgba(255,255,255,.25);font-size:.65rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:.2s}
+.tab.active{background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.3);color:#60a5fa}
+
+/* Camera with face guide */
+.cam-box{position:relative;width:100%;aspect-ratio:3/4;background:#03030f;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.07)}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#overlayCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* Quality bar */
+.quality-bar{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px}
+.q-icon{font-size:1rem;flex-shrink:0}
+.q-info{flex:1}
+.q-label{font-size:.65rem;font-weight:700;color:rgba(255,255,255,.5);letter-spacing:1px;text-transform:uppercase}
+.q-checks{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.q-check{font-size:.6rem;padding:2px 8px;border-radius:10px;font-weight:600;border:1px solid}
+.q-check.pass{background:rgba(34,197,94,.08);color:#4ade80;border-color:rgba(34,197,94,.2)}
+.q-check.fail{background:rgba(239,68,68,.08);color:#f87171;border-color:rgba(239,68,68,.2)}
+.q-check.warn{background:rgba(234,179,8,.08);color:#fbbf24;border-color:rgba(234,179,8,.2)}
+
+.cam-status{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:4px 14px;font-size:.65rem;color:rgba(255,255,255,.5);white-space:nowrap;font-family:monospace;backdrop-filter:blur(8px)}
+.snap-btn{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,rgba(59,130,246,.35),rgba(37,99,235,.35));border:2px solid rgba(96,165,250,.5);cursor:pointer;font-size:1.5rem;display:flex;align-items:center;justify-content:center;transition:.2s;backdrop-filter:blur(10px)}
+.snap-btn:hover:not(:disabled){transform:translateX(-50%) scale(1.08)}
+.snap-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* Upload */
+.upload-area{border:2px dashed rgba(255,255,255,.08);border-radius:20px;padding:48px 24px;text-align:center;cursor:pointer;transition:.3s;aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.upload-area:hover{border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.03)}
+.upload-icon{font-size:3rem;margin-bottom:12px;opacity:.5}
+.upload-txt{font-size:.78rem;color:rgba(255,255,255,.3)}
+.upload-sub{font-size:.65rem;color:rgba(255,255,255,.15);margin-top:4px}
+
+/* Preview */
+.preview-box{position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.07);aspect-ratio:3/4;display:none}
+.preview-box img{width:100%;height:100%;object-fit:cover}
+.preview-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(5,5,16,.7),transparent 60%)}
+
+/* Analyzing canvas */
+#analyzeCanvas{width:100%;border-radius:20px;display:none;border:1px solid rgba(59,130,246,.2);aspect-ratio:3/4;object-fit:cover}
+.analyze-hud{display:none;margin-top:10px;background:rgba(0,5,30,.6);border:1px solid rgba(59,130,246,.15);border-radius:14px;padding:12px 16px}
+.hud-row{display:flex;align-items:center;gap:10px}
+.hud-dots{display:flex;gap:4px}
+.hud-dot{width:5px;height:5px;border-radius:50%;background:#60a5fa}
+.hud-msg{font-size:.65rem;font-family:monospace;color:#60a5fa;letter-spacing:1.5px;text-transform:uppercase}
+.hud-bar{height:2px;background:rgba(96,165,250,.1);border-radius:4px;margin-top:10px;overflow:hidden}
+.hud-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);border-radius:4px;width:0}
+
+/* Buttons */
+.btn{width:100%;padding:14px;border-radius:14px;font-size:.82rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:.2s;border:none;margin-top:10px}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;box-shadow:0 8px 24px rgba(37,99,235,.25)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 32px rgba(37,99,235,.35)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn-secondary{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)!important;color:rgba(255,255,255,.3);margin-top:8px}
+.btn-secondary:hover{background:rgba(255,255,255,.08)}
+
+/* Tips */
+.tips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.tip{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:6px;font-size:.62rem;color:rgba(255,255,255,.35)}
+.tip-icon{font-size:.85rem;flex-shrink:0}
+
+/* Error */
+.err{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:12px;padding:12px 14px;font-size:.72rem;color:#f87171;display:none;margin-top:10px;line-height:1.6}
+
+/* Results */
+.results{display:none;margin-top:8px}
+.score-hero{text-align:center;padding:20px 0 16px}
+.score-label{font-size:.6rem;color:rgba(255,255,255,.2);letter-spacing:3px;text-transform:uppercase;margin-bottom:10px}
+.score-ring-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.score-inner{position:absolute;text-align:center}
+.score-num{font-size:2.2rem;font-weight:900;color:#fff;line-height:1}
+.score-denom{font-size:.6rem;color:rgba(255,255,255,.2);margin-top:2px}
+.skin-type{font-size:1rem;font-weight:800;color:#60a5fa;margin-top:10px;text-transform:capitalize}
+.mini-scores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.mini-score{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:12px 6px;text-align:center}
+.mini-score .ms-lbl{font-size:.55rem;color:rgba(255,255,255,.25);letter-spacing:1px;text-transform:uppercase;margin-top:4px}
+.sec{margin-bottom:20px}
+.sec-title{font-size:.6rem;color:rgba(255,255,255,.2);letter-spacing:3px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.sec-title::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.05)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 12px;border-radius:20px;font-size:.65rem;font-weight:700;border:1px solid}
+.chip.high{background:rgba(239,68,68,.08);color:#f87171;border-color:rgba(239,68,68,.2)}
+.chip.med{background:rgba(234,179,8,.08);color:#fbbf24;border-color:rgba(234,179,8,.2)}
+.chip.low{background:rgba(34,197,94,.08);color:#4ade80;border-color:rgba(34,197,94,.2)}
+.prod-card{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.02);margin-bottom:8px;transition:.2s}
+.prod-card:hover{background:rgba(255,255,255,.04)}
+.prod-rank{width:28px;height:28px;border-radius:50%;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:900;color:#60a5fa;flex-shrink:0;margin-top:2px}
+.prod-icon{font-size:1.6rem;flex-shrink:0;line-height:1;margin-top:2px}
+.prod-name{font-size:.82rem;font-weight:700;color:#e2e8f0}
+.prod-brand{font-size:.62rem;font-weight:700;color:#3b82f6;margin-top:2px}
+.prod-reason{font-size:.68rem;color:rgba(255,255,255,.35);margin-top:5px;line-height:1.55}
+.match-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.match-bar{flex:1;height:3px;border-radius:4px;background:rgba(255,255,255,.06)}
+.match-fill{height:100%;border-radius:4px;transition:width 1.2s ease}
+.match-val{font-size:.6rem;font-weight:800}
+.routine-card{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:16px;overflow:hidden}
+.routine-step{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.04)}
+.routine-step:last-child{border-bottom:none}
+.step-time{padding:3px 8px;border-radius:6px;font-size:.58rem;font-weight:900;letter-spacing:1px;flex-shrink:0;margin-top:1px}
+.step-time.am{background:rgba(234,179,8,.1);color:#fbbf24}
+.step-time.pm{background:rgba(59,130,246,.1);color:#60a5fa}
+.step-name{font-size:.75rem;font-weight:700;color:rgba(255,255,255,.7)}
+.step-inst{font-size:.65rem;color:rgba(255,255,255,.3);margin-top:3px;line-height:1.5}
+
+@keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+@keyframes dotPulse{0%,100%{transform:scale(.6);opacity:.3}50%{transform:scale(1);opacity:1}}
+@keyframes barFill{from{width:0}to{width:100%}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.fadein{animation:fadeIn .4s ease forwards}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="badge"><span class="badge-dot"></span><span class="badge-txt">AI Powered</span></div>
+    <div class="logo">Skin<span>AI</span></div>
+    <div class="logo-sub">Professional skin analysis in seconds</div>
+  </div>
+
+  <div class="key-card">
+    <div class="key-label">🔑 Anthropic API Key</div>
+    <div class="key-row">
+      <input class="key-input" id="apiKey" type="password" placeholder="sk-ant-api03-..."/>
+      <button class="key-toggle" onclick="toggleKey()">👁</button>
+    </div>
+    <div class="key-hint">Get free key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></div>
+  </div>
+
+  <!-- Tips -->
+  <div class="tips">
+    <div class="tip"><span class="tip-icon">💡</span>Good lighting on face</div>
+    <div class="tip"><span class="tip-icon">📏</span>Fill the oval guide</div>
+    <div class="tip"><span class="tip-icon">👀</span>Look straight at camera</div>
+    <div class="tip"><span class="tip-icon">🚫</span>No glasses or mask</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tabCamera" onclick="setMode('camera')">📷 Camera</button>
+    <button class="tab" id="tabUpload" onclick="setMode('upload')">🖼️ Upload</button>
+  </div>
+
+  <!-- Camera -->
+  <div id="cameraSection">
+    <div class="cam-box" id="camBox">
+      <video id="vid" autoplay playsinline muted></video>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="cam-status" id="camStatus">Starting camera...</div>
+      <button class="snap-btn" id="snapBtn" disabled onclick="capture()">📸</button>
+    </div>
+    <!-- Live quality checks -->
+    <div class="quality-bar" id="qualityBar">
+      <span class="q-icon">🔍</span>
+      <div class="q-info">
+        <div class="q-label">Live Quality Check</div>
+        <div class="q-checks" id="qualityChecks">
+          <span class="q-check warn">Checking...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div id="uploadSection" style="display:none">
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+      <div class="upload-icon">🖼️</div>
+      <div class="upload-txt">Click to upload a face photo</div>
+      <div class="upload-sub">PNG · JPG · WebP · Clear face required</div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFile(event)"/>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-box" id="previewBox">
+    <img id="previewImg" alt="preview"/>
+    <div class="preview-overlay"></div>
+  </div>
+
+  <!-- Quality result after upload -->
+  <div class="quality-bar" id="uploadQualityBar" style="display:none">
+    <span class="q-icon">🔍</span>
+    <div class="q-info">
+      <div class="q-label">Image Quality</div>
+      <div class="q-checks" id="uploadQualityChecks"></div>
+    </div>
+  </div>
+
+  <!-- Analyzing -->
+  <canvas id="analyzeCanvas"></canvas>
+  <div class="analyze-hud" id="analyzeHud">
+    <div class="hud-row">
+      <div class="hud-dots">
+        <div class="hud-dot" style="animation:dotPulse 1s 0s infinite"></div>
+        <div class="hud-dot" style="animation:dotPulse 1s .2s infinite"></div>
+        <div class="hud-dot" style="animation:dotPulse 1s .4s infinite"></div>
+      </div>
+      <div class="hud-msg" id="hudMsg">Initializing scan...</div>
+    </div>
+    <div class="hud-bar"><div class="hud-fill" id="hudFill"></div></div>
+  </div>
+
+  <button class="btn btn-primary" id="analyzeBtn" onclick="analyze()" disabled>🔬 Analyze My Skin</button>
+  <button class="btn btn-secondary" id="retakeBtn" onclick="retake()" style="display:none">↺ Retake</button>
+
+  <div class="err" id="errBox"></div>
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+// ── Products ──────────────────────────────────────────────────────────────
+const PRODUCTS = [
+  {id:"P01",icon:"🧴",name:"CeraVe Hydrating Cleanser",brand:"CeraVe",category:"cleanser",targets:["dryness","sensitivity","dehydration"]},
+  {id:"P02",icon:"🧴",name:"La Roche-Posay Toleriane Foaming Gel",brand:"La Roche-Posay",category:"cleanser",targets:["oiliness","acne","enlarged pores"]},
+  {id:"P03",icon:"🧴",name:"Cetaphil Gentle Skin Cleanser",brand:"Cetaphil",category:"cleanser",targets:["sensitivity","redness","dryness"]},
+  {id:"P04",icon:"🧴",name:"The Ordinary Squalane Cleanser",brand:"The Ordinary",category:"cleanser",targets:["dryness","dullness","uneven texture"]},
+  {id:"P05",icon:"💧",name:"Neutrogena Hydro Boost Water Gel",brand:"Neutrogena",category:"moisturizer",targets:["dehydration","dullness","fine lines"]},
+  {id:"P06",icon:"💧",name:"CeraVe Moisturizing Cream",brand:"CeraVe",category:"moisturizer",targets:["dryness","eczema","sensitivity"]},
+  {id:"P07",icon:"💧",name:"Kiehl's Ultra Facial Cream",brand:"Kiehl's",category:"moisturizer",targets:["dryness","flakiness"]},
+  {id:"P08",icon:"💧",name:"Paula's Choice RESIST Barrier Repair",brand:"Paula's Choice",category:"moisturizer",targets:["aging","redness","dehydration"]},
+  {id:"P09",icon:"✨",name:"The Ordinary Niacinamide 10% + Zinc",brand:"The Ordinary",category:"serum",targets:["oiliness","enlarged pores","acne","uneven tone"]},
+  {id:"P10",icon:"✨",name:"SkinCeuticals C E Ferulic",brand:"SkinCeuticals",category:"serum",targets:["dullness","aging","hyperpigmentation"]},
+  {id:"P11",icon:"✨",name:"The Ordinary Hyaluronic Acid 2% + B5",brand:"The Ordinary",category:"serum",targets:["dehydration","fine lines","dullness"]},
+  {id:"P12",icon:"✨",name:"Paula's Choice Niacinamide Booster",brand:"Paula's Choice",category:"serum",targets:["enlarged pores","oiliness","uneven tone"]},
+  {id:"P13",icon:"✨",name:"Drunk Elephant C-Firma Day Serum",brand:"Drunk Elephant",category:"serum",targets:["aging","dullness","hyperpigmentation"]},
+  {id:"P14",icon:"✨",name:"La Roche-Posay Retinol B3 Serum",brand:"La Roche-Posay",category:"serum",targets:["aging","fine lines","wrinkles"]},
+  {id:"P15",icon:"☀️",name:"La Roche-Posay Anthelios SPF50+",brand:"La Roche-Posay",category:"sunscreen",targets:["sun damage","aging","hyperpigmentation"]},
+  {id:"P16",icon:"☀️",name:"EltaMD UV Clear SPF46",brand:"EltaMD",category:"sunscreen",targets:["acne","sensitivity","oiliness"]},
+  {id:"P17",icon:"☀️",name:"Supergoop Unseen Sunscreen SPF40",brand:"Supergoop",category:"sunscreen",targets:["dullness","oiliness"]},
+  {id:"P18",icon:"💊",name:"The Ordinary AHA 30% + BHA 2% Peeling",brand:"The Ordinary",category:"exfoliant",targets:["uneven texture","dullness","acne","enlarged pores"]},
+  {id:"P19",icon:"💊",name:"Paula's Choice 2% BHA Liquid Exfoliant",brand:"Paula's Choice",category:"exfoliant",targets:["acne","enlarged pores","blackheads","oiliness"]},
+  {id:"P20",icon:"💊",name:"Differin Adapalene Gel 0.1%",brand:"Differin",category:"treatment",targets:["acne","post-acne marks","aging"]},
+  {id:"P21",icon:"👁️",name:"CeraVe Eye Repair Cream",brand:"CeraVe",category:"eye-cream",targets:["dark circles","puffiness","fine lines"]},
+  {id:"P22",icon:"👁️",name:"Kiehl's Creamy Eye Treatment",brand:"Kiehl's",category:"eye-cream",targets:["dryness around eyes","puffiness","dark circles"]},
+  {id:"P23",icon:"🎭",name:"Aztec Secret Indian Healing Clay",brand:"Aztec Secret",category:"mask",targets:["acne","enlarged pores","oiliness","blackheads"]},
+  {id:"P24",icon:"🎭",name:"Origins Drink Up Intensive Mask",brand:"Origins",category:"mask",targets:["dehydration","dryness","dullness"]},
+  {id:"P25",icon:"🌊",name:"Thayers Witch Hazel Toner",brand:"Thayers",category:"toner",targets:["oiliness","acne","enlarged pores","redness"]},
+  {id:"P26",icon:"🌊",name:"Paula's Choice Enriched Calming Toner",brand:"Paula's Choice",category:"toner",targets:["sensitivity","redness","dryness"]},
+  {id:"P27",icon:"🔬",name:"The Inkey List Tranexamic Acid",brand:"The Inkey List",category:"treatment",targets:["hyperpigmentation","dark spots","uneven tone"]},
+  {id:"P28",icon:"🔬",name:"Sunday Riley Good Genes Lactic Acid",brand:"Sunday Riley",category:"treatment",targets:["dullness","uneven texture","fine lines"]},
+  {id:"P29",icon:"🔬",name:"Cosrx Snail Mucin 96% Essence",brand:"Cosrx",category:"essence",targets:["dryness","sensitivity","acne scars","redness"]},
+  {id:"P30",icon:"🔬",name:"Kiehl's Clearly Corrective Dark Spot",brand:"Kiehl's",category:"treatment",targets:["hyperpigmentation","dark spots","dullness"]},
+];
+const BY_ID = Object.fromEntries(PRODUCTS.map(p=>[p.id,p]));
+
+// ── State ─────────────────────────────────────────────────────────────────
+let mode='camera', stream=null, capturedB64=null, capturedMime='image/png';
+let rafId=null, overlayRaf=null;
+const MSGS=["Analyzing skin tone...","Detecting pore patterns...","Measuring hydration levels...","Assessing skin texture...","Identifying concerns...","Matching your products...","Building your routine..."];
+const $=id=>document.getElementById(id);
+
+function toggleKey(){ const i=$('apiKey'); i.type=i.type==='password'?'text':'password'; }
+
+// ── Quality Check Engine ──────────────────────────────────────────────────
+function analyzeImageQuality(canvas){
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width, h=canvas.height;
+  const data=ctx.getImageData(0,0,w,h).data;
+  let rSum=0,gSum=0,bSum=0,count=0;
+  let lumMin=255,lumMax=0,lumSum=0;
+  let blurScore=0;
+
+  // sample every 8th pixel for performance
+  for(let i=0;i<data.length;i+=32){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    rSum+=r; gSum+=g; bSum+=b; count++;
+    const lum=0.299*r+0.587*g+0.114*b;
+    lumMin=Math.min(lumMin,lum); lumMax=Math.max(lumMax,lum);
+    lumSum+=lum;
+  }
+
+  const avgLum=lumSum/count;
+  const contrast=lumMax-lumMin;
+
+  // edge detection sample for blur estimation
+  const sample=ctx.getImageData(w/2-30,h/2-30,60,60).data;
+  let edgeSum=0;
+  for(let i=0;i<sample.length-16;i+=4){
+    edgeSum+=Math.abs(sample[i]-sample[i+4])+Math.abs(sample[i+1]-sample[i+5]);
+  }
+  blurScore=edgeSum/(60*60);
+
+  return {
+    brightness: avgLum,              // 0-255
+    contrast: contrast,              // 0-255
+    blurScore: blurScore,            // higher = sharper
+    resolution: w*h,
+    isTooDark: avgLum < 60,
+    isTooBright: avgLum > 210,
+    isBlurry: blurScore < 3.5,
+    isLowRes: w*h < 80000,
+    isGoodContrast: contrast > 80,
+  };
+}
+
+function renderQualityChecks(q, targetId){
+  const checks=[
+    { label:'Lighting',  pass: !q.isTooDark && !q.isTooBright, warn: q.brightness<80||q.brightness>190, msg: q.isTooDark?'Too dark':q.isTooBright?'Too bright':'Good' },
+    { label:'Sharpness', pass: !q.isBlurry,  warn: q.blurScore<5, msg: q.isBlurry?'Blurry':'Sharp' },
+    { label:'Resolution',pass: !q.isLowRes,  warn: false,         msg: q.isLowRes?'Too small':'Good' },
+    { label:'Contrast',  pass: q.isGoodContrast, warn: false,     msg: q.isGoodContrast?'Good':'Low' },
+  ];
+  $(targetId).innerHTML = checks.map(c=>`<span class="q-check ${c.pass?'pass':c.warn?'warn':'fail'}">${c.label}: ${c.msg}</span>`).join('');
+  return checks.every(c=>c.pass);
+}
+
+// ── Face Oval Overlay (live camera) ──────────────────────────────────────
+function drawFaceGuide(camW, camH, faceInOval){
+  const cvs=$('overlayCanvas');
+  cvs.width=camW; cvs.height=camH;
+  const ctx=cvs.getContext('2d');
+  ctx.clearRect(0,0,camW,camH);
+
+  const cx=camW/2, cy=camH*0.44;
+  const rx=camW*0.32, ry=camH*0.42;
+
+  // dark outside oval
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,0.45)';
+  ctx.fillRect(0,0,camW,camH);
+  ctx.globalCompositeOperation='destination-out';
+  ctx.beginPath();
+  ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  // oval border
+  const color = faceInOval ? '#4ade80' : '#60a5fa';
+  ctx.strokeStyle=color;
+  ctx.lineWidth=2.5;
+  ctx.setLineDash([12,6]);
+  ctx.beginPath();
+  ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // guide text
+  ctx.fillStyle='rgba(255,255,255,0.7)';
+  ctx.font='bold 13px Segoe UI';
+  ctx.textAlign='center';
+  ctx.fillText(faceInOval ? '✓ Perfect position' : 'Align face in oval', cx, cy+ry+22);
+
+  // crosshair center
+  ctx.strokeStyle='rgba(255,255,255,0.2)';
+  ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(cx-12,cy); ctx.lineTo(cx+12,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-12); ctx.lineTo(cx,cy+12); ctx.stroke();
+}
+
+// ── Live quality loop ─────────────────────────────────────────────────────
+function startLiveQuality(){
+  const vid=$('vid');
+  const tmpCvs=document.createElement('canvas');
+  let frameCount=0;
+  let faceInOval=false;
+
+  const loop=()=>{
+    if(!stream){ overlayRaf=requestAnimationFrame(loop); return; }
+    frameCount++;
+    const vw=vid.videoWidth||640, vh=vid.videoHeight||480;
+
+    // update quality every 20 frames
+    if(frameCount%20===0 && vw>0){
+      tmpCvs.width=vw; tmpCvs.height=vh;
+      tmpCvs.getContext('2d').drawImage(vid,0,0);
+      const q=analyzeImageQuality(tmpCvs);
+      const allGood=renderQualityChecks(q,'qualityChecks');
+      faceInOval=!q.isTooDark && !q.isBlurry;
+      $('snapBtn').disabled=!allGood;
+      $('camStatus').textContent=allGood?'✓ Ready — press 📸 to capture':'Improve quality to continue';
+    }
+
+    // draw overlay every frame
+    const bw=$('camBox').offsetWidth, bh=$('camBox').offsetHeight;
+    drawFaceGuide(bw,bh,faceInOval);
+    overlayRaf=requestAnimationFrame(loop);
+  };
+  loop();
+}
+function stopLiveQuality(){ if(overlayRaf){cancelAnimationFrame(overlayRaf);overlayRaf=null;} }
+
+// ── Camera ────────────────────────────────────────────────────────────────
+function setMode(m){
+  mode=m;
+  $('tabCamera').classList.toggle('active',m==='camera');
+  $('tabUpload').classList.toggle('active',m==='upload');
+  $('cameraSection').style.display=m==='camera'?'block':'none';
+  $('uploadSection').style.display=m==='upload'?'block':'none';
+  if(m==='camera') initCamera(); else { stopCamera(); stopLiveQuality(); }
+}
+
+async function initCamera(){
+  try{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user'}});
+    $('vid').srcObject=stream;
+    await $('vid').play();
+    $('camStatus').textContent='Position your face in the oval';
+    startLiveQuality();
+  }catch(e){
+    $('camStatus').textContent='❌ Camera blocked — use Upload tab';
+    stopLiveQuality();
+  }
+}
+
+function stopCamera(){ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;} }
+
+// ── Capture & crop to face oval ───────────────────────────────────────────
+function capture(){
+  const vid=$('vid');
+  const vw=vid.videoWidth, vh=vid.videoHeight;
+
+  // crop to face oval region
+  const cx=vw/2, cy=vh*0.44;
+  const rx=vw*0.32, ry=vh*0.42;
+  const cropX=Math.max(0,cx-rx-10), cropY=Math.max(0,cy-ry-10);
+  const cropW=Math.min(vw-cropX,(rx+10)*2), cropH=Math.min(vh-cropY,(ry+10)*2);
+
+  const sc=document.createElement('canvas');
+  sc.width=cropW; sc.height=cropH;
+  const ctx=sc.getContext('2d');
+  // mirror (camera is mirrored in CSS)
+  ctx.translate(cropW,0); ctx.scale(-1,1);
+  ctx.drawImage(vid, cropX,cropY,cropW,cropH, 0,0,cropW,cropH);
+
+  capturedB64=sc.toDataURL('image/png').split(',')[1];
+  capturedMime='image/png';
+  showPreviewAndCheck(sc);
+}
+
+function handleFile(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const full=ev.target.result;
+    capturedMime=full.split(';')[0].split(':')[1]||'image/jpeg';
+    capturedB64=full.split(',')[1];
+    // check quality of uploaded image
+    const img=new Image();
+    img.onload=()=>{
+      const tmpC=document.createElement('canvas');
+      tmpC.width=img.naturalWidth; tmpC.height=img.naturalHeight;
+      tmpC.getContext('2d').drawImage(img,0,0);
+      showPreviewAndCheck(tmpC, full);
+    };
+    img.src=full;
+  };
+  reader.readAsDataURL(file);
+}
+
+function showPreviewAndCheck(canvas, previewSrc){
+  stopLiveQuality();
+  $('cameraSection').style.display='none';
+  $('uploadSection').style.display='none';
+  $('previewBox').style.display='block';
+  $('previewImg').src=previewSrc||`data:${capturedMime};base64,${capturedB64}`;
+
+  const q=analyzeImageQuality(canvas);
+  const allGood=renderQualityChecks(q,'uploadQualityChecks');
+  $('uploadQualityBar').style.display='flex';
+
+  $('analyzeBtn').disabled=!allGood;
+  if(!allGood) showErr('Image quality issues detected. Please retake with better lighting/focus.');
+  else { $('errBox').style.display='none'; }
+
+  $('retakeBtn').style.display='block';
+  $('results').style.display='none';
+}
+
+function retake(){
+  capturedB64=null;
+  $('previewBox').style.display='none';
+  $('uploadQualityBar').style.display='none';
+  $('analyzeCanvas').style.display='none';
+  $('analyzeHud').style.display='none';
+  $('retakeBtn').style.display='none';
+  $('analyzeBtn').style.display='block';
+  $('analyzeBtn').disabled=true;
+  $('results').style.display='none';
+  $('errBox').style.display='none';
+  if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+  setMode(mode);
+}
+
+// ── AI Scan Animation ─────────────────────────────────────────────────────
+function startScanAnimation(){
+  const cvs=$('analyzeCanvas');
+  $('previewBox').style.display='none';
+  $('uploadQualityBar').style.display='none';
+  cvs.style.display='block';
+  $('analyzeHud').style.display='block';
+  $('analyzeBtn').style.display='none';
+  $('retakeBtn').style.display='none';
+
+  const fill=$('hudFill');
+  fill.style.animation='none'; fill.offsetHeight;
+  fill.style.animation='barFill 8s linear forwards';
+
+  const img=new Image();
+  img.src=`data:${capturedMime};base64,${capturedB64}`;
+  let t=0, msgI=0, msgTimer=0;
+  const ctx=cvs.getContext('2d');
+
+  img.onload=()=>{
+    cvs.width=img.width; cvs.height=img.height;
+    const draw=()=>{
+      t+=0.025;
+      ctx.clearRect(0,0,cvs.width,cvs.height);
+      ctx.drawImage(img,0,0);
+
+      // RGB shift
+      const shift=Math.sin(t*1.8)*8;
+      ctx.save();
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha=0.12;
+      ctx.drawImage(img,shift,0);
+      ctx.drawImage(img,-shift,0);
+      ctx.restore();
+
+      // scan line
+      const sy=((t*55)%(cvs.height+80))-40;
+      const sg=ctx.createLinearGradient(0,sy-40,0,sy+40);
+      sg.addColorStop(0,'rgba(96,165,250,0)');
+      sg.addColorStop(0.5,'rgba(96,165,250,0.55)');
+      sg.addColorStop(1,'rgba(96,165,250,0)');
+      ctx.fillStyle=sg; ctx.fillRect(0,sy-40,cvs.width,80);
+
+      // grid
+      ctx.strokeStyle='rgba(96,165,250,0.06)'; ctx.lineWidth=1;
+      for(let x=0;x<cvs.width;x+=28){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cvs.height);ctx.stroke();}
+      for(let y=0;y<cvs.height;y+=28){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cvs.width,y);ctx.stroke();}
+
+      // pulsing oval outline on scan
+      const pulse=0.4+Math.sin(t*3)*0.4;
+      ctx.strokeStyle=`rgba(96,165,250,${pulse})`;
+      ctx.lineWidth=3;
+      ctx.setLineDash([10,5]);
+      ctx.beginPath();
+      ctx.ellipse(cvs.width/2,cvs.height*0.44,cvs.width*0.42,cvs.height*0.44,0,0,Math.PI*2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // corners
+      const cp=0.5+Math.sin(t*4)*0.5;
+      ctx.strokeStyle=`rgba(96,165,250,${cp})`; ctx.lineWidth=3;
+      const B=40,P=14;
+      ctx.beginPath();ctx.moveTo(P,P+B);ctx.lineTo(P,P);ctx.lineTo(P+B,P);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cvs.width-P-B,P);ctx.lineTo(cvs.width-P,P);ctx.lineTo(cvs.width-P,P+B);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(P,cvs.height-P-B);ctx.lineTo(P,cvs.height-P);ctx.lineTo(P+B,cvs.height-P);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cvs.width-P-B,cvs.height-P);ctx.lineTo(cvs.width-P,cvs.height-P);ctx.lineTo(cvs.width-P,cvs.height-P-B);ctx.stroke();
+
+      // data
+      ctx.font='bold 10px monospace';
+      ctx.fillStyle=`rgba(96,200,255,${0.4+Math.sin(t*5)*0.3})`;
+      const pts=[
+        [P+B+8,P+14,`HYDRA ${(65+Math.sin(t)*4).toFixed(1)}%`],
+        [P+B+8,cvs.height-P-6,`PORE  ${(78+Math.cos(t*1.2)*3).toFixed(1)}%`],
+        [cvs.width-P-100,P+14,`TONE  ${(72+Math.sin(t*.8)*5).toFixed(1)}%`],
+        [cvs.width-P-100,cvs.height-P-6,`UV IDX ${(2+Math.abs(Math.sin(t*2))*2).toFixed(1)}`],
+      ];
+      pts.forEach(([x,y,txt])=>ctx.fillText(txt,x,y));
+
+      // glitch
+      if(Math.random()<0.03){
+        const gy=Math.random()*cvs.height;
+        ctx.save(); ctx.globalAlpha=0.22;
+        ctx.drawImage(img,(Math.random()-.5)*14,gy,cvs.width,3,0,gy,cvs.width,3);
+        ctx.restore();
+      }
+
+      // vignette
+      const vg=ctx.createRadialGradient(cvs.width/2,cvs.height/2,cvs.height*.2,cvs.width/2,cvs.height/2,cvs.height*.85);
+      vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,5,20,0.65)');
+      ctx.fillStyle=vg; ctx.fillRect(0,0,cvs.width,cvs.height);
+
+      if(++msgTimer%90===0){ msgI=(msgI+1)%MSGS.length; $('hudMsg').textContent=MSGS[msgI]; }
+      rafId=requestAnimationFrame(draw);
+    };
+    draw();
+  };
+}
+
+function stopScanAnimation(){
+  if(rafId){cancelAnimationFrame(rafId);rafId=null;}
+  $('analyzeCanvas').style.display='none';
+  $('analyzeHud').style.display='none';
+}
+
+// ── Claude API ────────────────────────────────────────────────────────────
+async function analyze(){
+  const key=$('apiKey').value.trim();
+  if(!key){ showErr('Please enter your Anthropic API key above.'); return; }
+  if(!capturedB64){ showErr('Please capture or upload a photo first.'); return; }
+
+  $('errBox').style.display='none';
+  $('results').style.display='none';
+  $('analyzeBtn').disabled=true;
+  startScanAnimation();
+
+  const productList=PRODUCTS.map(p=>`${p.id}|${p.name}|${p.brand}|${p.category}|${p.targets.join(',')}`).join('\n');
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':key,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body:JSON.stringify({
+        model:'claude-opus-4-5',
+        max_tokens:2000,
+        system:`You are an expert dermatologist and skincare AI advisor. Analyze face photos accurately and return structured JSON only. No markdown, no extra text whatsoever.`,
+        messages:[{
+          role:'user',
+          content:[
+            {type:'image',source:{type:'base64',media_type:capturedMime,data:capturedB64}},
+            {type:'text',text:`Carefully analyze this face photo for skin type, concerns, and conditions. Recommend products from this catalog:\n\n${productList}\n\nReturn ONLY valid JSON — no extra text:\n{"skinType":"oily|dry|combination|normal|sensitive","overallScore":72,"scores":{"hydration":60,"clarity":75,"texture":80,"evenness":65},"concerns":[{"label":"Mild Acne","severity":"high"}],"topProducts":[{"id":"P02","matchScore":95,"reason":"specific reason why this matches"},{"id":"P09","matchScore":88,"reason":"reason"},{"id":"P15","matchScore":84,"reason":"reason"}],"moreProducts":[{"id":"P19","matchScore":76,"reason":"reason"},{"id":"P23","matchScore":71,"reason":"reason"}],"routine":[{"step":1,"time":"AM","productId":"P02","instruction":"Cleanse for 60 seconds"},{"step":2,"time":"AM","productId":"P09","instruction":"2-3 drops on damp skin"},{"step":3,"time":"AM","productId":"P15","instruction":"Always finish with SPF"},{"step":4,"time":"PM","productId":"P02","instruction":"Double cleanse at night"},{"step":5,"time":"PM","productId":"P20","instruction":"Use 3x/week only"}]}`}
+          ]
+        }]
+      })
+    });
+    const data=await res.json();
+    if(!res.ok) throw new Error(data?.error?.message||`API Error ${res.status}`);
+    const raw=data.content.map(b=>b.text||'').join('').trim().replace(/^```json\s*/,'').replace(/\s*```$/,'');
+    const result=JSON.parse(raw);
+    stopScanAnimation();
+    renderResults(result);
+  }catch(e){
+    stopScanAnimation();
+    $('previewBox').style.display='block';
+    $('uploadQualityBar').style.display='flex';
+    $('analyzeBtn').disabled=false;
+    $('analyzeBtn').style.display='block';
+    $('retakeBtn').style.display='block';
+    showErr(e.message);
+  }
+}
+
+function showErr(msg){ const b=$('errBox'); b.style.display='block'; b.textContent='⚠️ '+msg; }
+
+// ── Render Results ────────────────────────────────────────────────────────
+function scoreColor(v){ return v>=75?'#4ade80':v>=50?'#fbbf24':'#f87171'; }
+function ring(v,color,size=80){
+  const r=size*.36,circ=2*Math.PI*r,dash=(v/100)*circ;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="5"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="5"
+      stroke-dasharray="${dash} ${circ-dash}" stroke-linecap="round" transform="rotate(-90 ${size/2} ${size/2})"/>
+    <text x="${size/2}" y="${size/2+5}" text-anchor="middle" fill="white" font-size="${size*.18}" font-weight="800">${v}</text>
+  </svg>`;
+}
+
+function renderResults(r){
+  const scoreLabels=['hydration','clarity','texture','evenness'];
+  const scoreColors=['#60a5fa','#34d399','#a78bfa','#f472b6'];
+  const sevClass={high:'high',med:'med',low:'low'};
+
+  const prodCard=(item,i,dimRank=false)=>{
+    const p=BY_ID[item.id]; if(!p) return '';
+    const mc=scoreColor(item.matchScore);
+    const rankStyle=dimRank?'color:rgba(255,255,255,.3);border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.03)':'';
+    return `<div class="prod-card fadein" style="animation-delay:${i*0.08}s">
+      <div class="prod-rank" style="${rankStyle}">${i+1}</div>
+      <div class="prod-icon">${p.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-brand">${p.brand} · ${p.category}</div>
+        <div class="prod-reason">${item.reason}</div>
+        <div class="match-row">
+          <div class="match-bar"><div class="match-fill" style="width:${item.matchScore}%;background:${mc}"></div></div>
+          <span class="match-val" style="color:${mc}">${item.matchScore}%</span>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  $('results').innerHTML=`
+  <div class="sec fadein">
+    <div class="score-hero">
+      <div class="score-label">Overall Skin Health</div>
+      <div class="score-ring-wrap">
+        ${ring(r.overallScore,'#3b82f6',120)}
+        <div class="score-inner">
+          <div class="score-num">${r.overallScore}</div>
+          <div class="score-denom">/100</div>
+        </div>
+      </div>
+      <div class="skin-type">${r.skinType} Skin</div>
+    </div>
+  </div>
+
+  <div class="mini-scores">
+    ${scoreLabels.map((l,i)=>`
+      <div class="mini-score fadein" style="animation-delay:${0.1+i*0.07}s">
+        ${ring(r.scores[l],scoreColors[i],68)}
+        <div class="ms-lbl">${l}</div>
+      </div>`).join('')}
+  </div>
+
+  <div class="sec fadein">
+    <div class="sec-title">Detected Concerns</div>
+    <div class="chips">
+      ${(r.concerns||[]).map(c=>`<span class="chip ${sevClass[c.severity]||'low'}">${c.label}</span>`).join('')}
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Top Matches For You</div>
+    ${(r.topProducts||[]).map((item,i)=>prodCard(item,i+1)).join('')}
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Also Consider</div>
+    ${(r.moreProducts||[]).map((item,i)=>prodCard(item,i+4,true)).join('')}
+  </div>
+
+  <div class="sec fadein">
+    <div class="sec-title">Your Routine</div>
+    <div class="routine-card">
+      ${(r.routine||[]).map(step=>{
+        const p=BY_ID[step.productId];
+        return `<div class="routine-step">
+          <span class="step-time ${step.time.toLowerCase()}">${step.time}</span>
+          <div>
+            <div class="step-name">${p?p.name:step.productId}</div>
+            <div class="step-inst">${step.instruction}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>
+
+  <button class="btn btn-secondary fadein" onclick="retake()">↺ Analyze Again</button>`;
+
+  $('results').style.display='block';
+  $('retakeBtn').style.display='none';
+  setTimeout(()=>$('results').scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+initCamera();
+</script>
+</body>
+</html>
